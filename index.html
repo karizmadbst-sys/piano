@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Koerner Hall - 1780 Stein-Schule Fortepiano &amp; Spatial Acoustics</title>
+  <meta name="description" content="Interactive 3D acoustic simulation of Toronto's Koerner Hall featuring a CAD-reconstructed c. 1780 Stein-Schule South German fortepiano, 5 synchronized solo Creative Commons period fortepiano recordings, and seat-dependent room acoustics across 1,135 seats." />
+  <meta property="og:title" content="Koerner Hall - 1780 Stein-Schule Fortepiano &amp; Spatial Acoustics" />
+  <meta property="og:description" content="Interactive 3D acoustic simulation of Toronto's Koerner Hall featuring a CAD-reconstructed c. 1780 Stein-Schule South German fortepiano, 5 synchronized solo Creative Commons period fortepiano recordings, and seat-dependent room acoustics across 1,135 seats." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2318181B'/%3E%3Cpath d='M6 21 C11 11, 21 11, 26 21' stroke='%23D4A36A' stroke-width='2.5' fill='none'/%3E%3Cpath d='M9 24 C13 16, 19 16, 23 24' stroke='%23FAF9F6' stroke-width='1.6' fill='none'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/src/styles.css" />
+</head>
+<body>
+  <canvas id="webgl-canvas" aria-label="Koerner Hall 3D WebGL2 Viewport"></canvas>
+
+  <!-- Subtle 3D chair / fortepiano / 61-key hover label (hidden at rest: 0% resting HUD footprint) -->
+  <div id="seat-hover-pill" aria-hidden="true"></div>
+
+  <!-- Click-outside-to-close 2D Floor Plan Popover (hidden at rest: 0% resting HUD footprint) -->
+  <div id="seat-popover" role="dialog" aria-label="Koerner Hall Seating Plan" hidden>
+    <div class="popover-header">
+      <div class="popover-tabs" role="tablist" aria-label="Auditorium Tiers">
+        <button type="button" class="tier-tab active" data-tier="Orchestra" role="tab" aria-selected="true">Orchestra</button>
+        <button type="button" class="tier-tab" data-tier="Lower Balcony" role="tab" aria-selected="false">Lower Balcony</button>
+        <button type="button" class="tier-tab" data-tier="Upper Balcony" role="tab" aria-selected="false">Upper Balcony</button>
+        <button type="button" class="tier-tab" data-tier="Choir Loft" role="tab" aria-selected="false">Choir Loft</button>
+      </div>
+      <button type="button" id="popover-close-btn" class="popover-close" aria-label="Close floor plan">&times;</button>
+    </div>
+
+    <div class="popover-map-wrap">
+      <svg id="seat-map-svg" viewBox="-12 -16 24 40" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Interactive Seat Map"></svg>
+      <div id="popover-seat-tooltip" hidden></div>
+    </div>
+
+    <div class="popover-footer">
+      <span id="popover-seat-summary">Koerner Hall &middot; 1,135 Seats &middot; Click 1780 Fortepiano or any seat</span>
+    </div>
+  </div>
+
+  <!-- Contextual Stage-Fortepiano Inspection Bar (hidden unless inspecting the 1780 Fortepiano) -->
+  <div id="piano-view-bar" role="toolbar" aria-label="c. 1780 Stein-Schule Fortepiano Stage Views" hidden>
+    <button type="button" class="piano-preset-btn active" data-piano-preset="bentside">Bentside</button>
+    <button type="button" class="piano-preset-btn" data-piano-preset="pianist">Klaviatur</button>
+    <button type="button" class="piano-preset-btn" data-piano-preset="harp">Soundboard</button>
+    <button type="button" class="piano-preset-btn" data-piano-preset="action">Prellmechanik</button>
+    <button type="button" class="piano-preset-btn" data-piano-preset="hall_view">Stage &rarr; Hall</button>
+    <span class="hud-sep" aria-hidden="true"></span>
+    <button type="button" id="piano-return-seat-btn" class="piano-return-btn" title="Glide back to your auditorium seat (or press P)">Return to Seat</button>
+  </div>
+
+  <!-- Floating proximity interaction prompt (hidden unless walking near the piano) -->
+  <button type="button" id="piano-interact-prompt" aria-live="polite" hidden>Press E to Play Piano</button>
+
+  <!-- Mobile-only walk movement pad (hidden on PC and outside Walk mode) -->
+  <div id="mobile-walk-pad" aria-label="Walk Movement Stick" hidden>
+    <div id="mobile-walk-knob"></div>
+  </div>
+
+  <!-- Mobile-only virtual piano keyboard dock (strictly hidden on PC and outside piano-playing mode) -->
+  <div id="mobile-piano-dock" role="region" aria-label="Touch Piano Keyboard" hidden></div>
+
+  <!-- Contextual Piano Melody Studio (hidden outside piano_play mode; zero virtual piano keys on PC) -->
+  <div id="piano-melody-studio" role="region" aria-label="Piano Melody Studio" hidden>
+    <div class="melody-bar">
+      <div class="melody-rec-group" role="group" aria-label="Melody Recording Controls">
+        <button type="button" id="melody-rec-btn" class="melody-btn melody-rec-btn" aria-pressed="false" title="Record your live playing and timing">
+          <span class="melody-rec-dot" aria-hidden="true"></span>
+          <span id="melody-rec-label">Rec</span>
+        </button>
+        <button type="button" id="melody-save-toggle-btn" class="melody-btn melody-save-btn" hidden title="Save recorded melody">Save</button>
+      </div>
+
+      <span class="hud-sep" aria-hidden="true"></span>
+
+      <div class="melody-sound-group" role="group" aria-label="Instrument Sound &amp; Sustain Controls">
+        <button type="button" id="melody-instrument-btn" class="melody-btn melody-sound-btn" aria-expanded="false" aria-controls="instrument-popover" title="Choose instrument sound, preview, and adjust volume">
+          <span id="melody-instrument-label">Grand Piano</span>
+          <span class="melody-caret" aria-hidden="true">&#9662;</span>
+        </button>
+        <button type="button" id="melody-sustain-btn" class="melody-btn melody-sustain-btn" aria-pressed="false" title="Toggle Sustain Pedal (or hold Space)">Sustain</button>
+      </div>
+    </div>
+
+    <form id="melody-save-form" class="melody-save-form" hidden>
+      <input type="text" id="melody-save-input" class="melody-save-input" maxlength="48" placeholder="Name your recorded melody&hellip;" aria-label="Recorded melody title" />
+      <button type="submit" class="melody-btn melody-save-confirm">Save Take</button>
+      <button type="button" id="melody-save-cancel" class="melody-btn">Cancel</button>
+    </form>
+
+    <div id="melody-library-drawer" class="melody-library-drawer" hidden>
+      <div class="melody-drawer-section">
+        <div class="melody-drawer-heading">Mode</div>
+        <button type="button" id="melody-drawer-free-btn" class="melody-song-item">
+          <span class="melody-song-main">
+            <span class="melody-song-title">Free Play (Live Keyboard)</span>
+            <span class="melody-song-meta">Play any melody directly with your keys</span>
+          </span>
+          <span class="melody-song-dur hud-mono">Live</span>
+        </button>
+      </div>
+      <div class="melody-drawer-section" id="melody-saved-section" hidden>
+        <div class="melody-drawer-heading">Saved Recordings</div>
+        <div id="melody-saved-list" class="melody-song-list"></div>
+      </div>
+      <div class="melody-drawer-section">
+        <div class="melody-drawer-heading">Song Library</div>
+        <div id="melody-builtin-list" class="melody-song-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Instrument Sound Selection, Preview & Volume Popover (hidden at rest: 0% resting HUD footprint) -->
+  <div id="instrument-popover" role="dialog" aria-label="Instrument Sound Selection" hidden>
+    <div class="instrument-header">
+      <div class="instrument-title-wrap">
+        <span class="instrument-title">Instrument Sound</span>
+      </div>
+      <div class="instrument-vol-group" role="group" aria-label="Instrument Volume Controls">
+        <button type="button" id="instrument-mute-btn" class="instrument-mute-btn" aria-label="Mute or unmute instrument sound" aria-pressed="false" title="Mute / Unmute">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path class="vol-wave-1" d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path class="vol-wave-2" d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+        </button>
+        <input type="range" id="instrument-volume-slider" class="instrument-volume-slider" min="0" max="100" step="1" value="85" aria-label="Instrument volume" title="Adjust instrument volume" />
+        <span id="instrument-volume-val" class="instrument-volume-val hud-mono">85%</span>
+      </div>
+      <button type="button" id="instrument-close-btn" class="popover-close" aria-label="Close instrument menu">&times;</button>
+    </div>
+
+    <div id="instrument-list" class="instrument-list" role="listbox" aria-label="Available Instruments"></div>
+
+    <div class="instrument-footer">
+      <span id="instrument-footer-note">Switch anytime without resetting notes or melody</span>
+    </div>
+  </div>
+
+  <!-- STRICT COMPACT FLOATING HUD CAPSULE (<= 3.5% viewport pixels) -->
+  <div id="hud-capsule" role="toolbar" aria-label="Performance, Seat, and Room Acoustic Controls">
+    <button type="button" id="hud-play-btn" class="hud-btn hud-play-btn" aria-label="Play or pause historical fortepiano performance" title="Play Domenico Alberti — Sonata for the Fortepiano in A Major, Op. 1 No. 5 (Space)">
+      &#9654;
+    </button>
+    <select id="hud-piece-select" class="hud-piece-select" aria-label="Select historical fortepiano work" title="Select period fortepiano recording"></select>
+    <input type="range" id="hud-scrub" class="hud-scrub" min="0" max="1000" value="0" aria-label="Playback timeline" title="Scrub historical fortepiano timeline" />
+    <span id="hud-time" class="hud-time hud-mono">0:00 / 5:08</span>
+    <span class="hud-sep" aria-hidden="true"></span>
+    <button type="button" id="hud-instrument-btn" class="hud-btn hud-instrument-btn" aria-expanded="false" aria-controls="instrument-popover" title="Choose instrument sound, preview tones, and adjust volume">
+      Grand Piano &#9652;
+    </button>
+    <span class="hud-sep" aria-hidden="true"></span>
+    <button type="button" id="hud-seat-btn" class="hud-btn hud-seat-readout" title="Choose any of the 1,135 seats or click the c. 1780 Fortepiano on stage">
+      Orchestra &middot; Row H &middot; Seat 14 &#9652;
+    </button>
+    <span class="hud-sep" aria-hidden="true"></span>
+    <span id="hud-acoustic-pill" class="hud-acoustic hud-mono" title="Real-time seat acoustic telemetry">13.6m &middot; Orchestra Sweet Spot &middot; C80 +2.3dB</span>
+    <span class="hud-sep" aria-hidden="true"></span>
+    <button type="button" id="hud-mode-btn" class="hud-btn" title="Cycle Seated / Walk / Piano mode (or WASD to stand up)">Seated</button>
+    <span class="hud-sep" aria-hidden="true"></span>
+    <button type="button" id="hud-lens-btn" class="hud-btn hud-mono" title="Toggle 50mm / 32mm lens (scroll to zoom)">50mm</button>
+  </div>
+
+  <!-- Minimal Warm-Carbon Loading Curtain (removed from layout after 2 compiled WebGL2 frames) -->
+  <div id="loading-curtain">
+    <div class="curtain-inner">
+      <div class="curtain-kicker">THE ROYAL CONSERVATORY OF MUSIC &middot; TORONTO</div>
+      <div class="curtain-title">Koerner Hall</div>
+      <div class="curtain-status" id="loading-status">Initializing c. 1780 Stein-Schule Fortepiano, acoustic shell &amp; WebGL2 renderer&hellip;</div>
+      <div class="curtain-bar-track"><div class="curtain-bar-fill" id="loading-bar"></div></div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+appId: com.koernerhall.fortepiano
+productName: Koerner Hall Fortepiano
+copyright: Copyright (c) 2026 Koerner Hall Fortepiano
+directories:
+  output: release/windows
+  buildResources: build
+files:
+  - dist/**/*
+  - electron/**/*
+  - '!dist/**/*.map'
+extraMetadata:
+  main: electron/main.cjs
+  description: Interactive 3D acoustic simulation of Koerner Hall featuring a c. 1780 Stein-Schule fortepiano.
+  author: Koerner Hall Fortepiano
+asar: true
+win:
+  icon: build/icon.png
+  artifactName: Koerner-Hall-Fortepiano-${version}-${arch}-${target}.${ext}
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Koerner Hall Fortepiano
+portable:
+  artifactName: Koerner-Hall-Fortepiano-${version}-Portable-${arch}.${ext}
