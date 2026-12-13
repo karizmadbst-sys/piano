@@ -99,6 +99,9 @@ test('Capacitor config, electron-builder config, and GitHub workflow contain req
   assert.match(eb, /main:\s*electron\/main\.cjs/);
   assert.match(eb, /target:\s*nsis/);
   assert.match(eb, /target:\s*portable/);
+  assert.doesNotMatch(eb, /\$\{target\}/);
+  assert.match(eb, /-Setup-\$\{arch\}\.\$\{ext\}/);
+  assert.match(eb, /-Portable-\$\{arch\}\.\$\{ext\}/);
 
   const wf = await fs.readFile(path.resolve('.github/workflows/build-apk-exe.yml'), 'utf8');
   assert.match(wf, /build-windows-exe:/);
@@ -106,5 +109,7 @@ test('Capacitor config, electron-builder config, and GitHub workflow contain req
   assert.match(wf, /electron-builder --win --config electron-builder\.yml/);
   assert.match(wf, /\.\/gradlew assembleDebug assembleRelease/);
   assert.match(wf, /npm run build --ignore-scripts/);
+  assert.match(wf, /android-actions\/setup-android@v4/);
+  assert.match(wf, /packages:\s*'platform-tools platforms;android-34 build-tools;34\.0\.0'/);
   assert.match(wf, /actions\/upload-artifact@v4/);
 });

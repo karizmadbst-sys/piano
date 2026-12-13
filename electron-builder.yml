@@ -15,7 +15,7 @@ extraMetadata:
 asar: true
 win:
   icon: build/icon.png
-  artifactName: Koerner-Hall-Fortepiano-${version}-${arch}-${target}.${ext}
+  artifactName: Koerner-Hall-Fortepiano-${version}-${arch}.${ext}
   target:
     - target: nsis
       arch:
@@ -24,6 +24,7 @@ win:
       arch:
         - x64
 nsis:
+  artifactName: Koerner-Hall-Fortepiano-${version}-Setup-${arch}.${ext}
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
